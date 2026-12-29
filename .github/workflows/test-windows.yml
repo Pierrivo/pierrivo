@@ -4,6 +4,10 @@ on:
     inputs:
       tag: { description: "Version à tester (ex. v0.10.1)", required: true }
       ancienne: { description: "Version de départ pour tester la mise à jour", required: false, default: "v0.10.0" }
+  workflow_call:
+    inputs:
+      tag: { type: string, required: true }
+      ancienne: { type: string, required: false, default: "v0.10.0" }
 permissions: { contents: read }
 jobs:
   test:
