@@ -1,0 +1,7 @@
+PIERRIVO 0.10.1 (Windows)
+
+Lancer : double-clic sur "Pierrivo.exe".
+Vos données : Documents\Pierrivo (sauvegardes automatiques dans le dossier "sauvegardes").
+Une mise à jour ne touche pas vos données.
+
+Aide : https://pierrivo.fr/aide.html - contact@pierrivo.fr
