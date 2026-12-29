@@ -1,0 +1,46 @@
+name: Test Windows
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: "Version à tester (ex. v0.10.1)", required: true }
+      ancienne: { description: "Version de départ pour tester la mise à jour", required: false, default: "v0.10.0" }
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults: { run: { shell: pwsh } }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      OLD: ${{ inputs.ancienne }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pas de statistiques envoyées par le robot
+        run: Add-Content "$env:windir\System32\drivers\etc\hosts" "`n0.0.0.0 pierrivo.goatcounter.com"
+      - name: Télécharger les installateurs
+        run: |
+          gh release download $env:TAG -p Pierrivo-Setup.exe -D nouveau
+          gh release download $env:OLD -p Pierrivo-Setup.exe -D ancien
+          Get-FileHash nouveau\Pierrivo-Setup.exe, ancien\Pierrivo-Setup.exe | Format-List
+          npm init -y | Out-Null; npm i playwright-core
+          Copy-Item tests\pierrivo-windows.js test.js
+          "PV_EXE=$env:LOCALAPPDATA\Programs\Pierrivo\Pierrivo.exe" >> $env:GITHUB_ENV
+      - name: Mise à jour depuis l'ancienne version
+        run: |
+          Start-Process ancien\Pierrivo-Setup.exe -ArgumentList '/S' -Wait
+          $env:PV_VERSION = $env:OLD.TrimStart('v'); node test.js prepare; if ($LASTEXITCODE) { exit 1 }
+          Start-Process nouveau\Pierrivo-Setup.exe -ArgumentList '/S' -Wait
+          $env:PV_VERSION = $env:TAG.TrimStart('v'); node test.js verif; if ($LASTEXITCODE) { exit 1 }
+      - name: Désinstallation, puis installation neuve
+        run: |
+          Start-Process "$env:LOCALAPPDATA\Programs\Pierrivo\Desinstaller Pierrivo.exe" -ArgumentList '/S' -Wait
+          Start-Sleep 8
+          if (Test-Path $env:PV_EXE) { throw 'Désinstallation incomplète' }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('MyDocuments'))\Pierrivo\donnees.json")) { throw 'La désinstallation a effacé les données' }
+          Remove-Item -Recurse -Force "$([Environment]::GetFolderPath('MyDocuments'))\Pierrivo"
+          Start-Process nouveau\Pierrivo-Setup.exe -ArgumentList '/S' -Wait
+          $env:PV_VERSION = $env:TAG.TrimStart('v'); node test.js complet; if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures, path: captures }
